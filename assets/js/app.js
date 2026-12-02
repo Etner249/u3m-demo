@@ -748,11 +748,18 @@ function renderNav(route) {
       <span class="btn" style="background:#fff;color:#0c0c0c;height:44px;margin-top:14px">${esc(promo.button_label || "Ver")} ${I.arrow}</span></span></a>`;
   }
   megaEl.classList.toggle("has-promo", !!(parent && promo.active));
-  // Apertura y cierre con transición (la clase controla opacidad y desplazamiento).
-  mega.hidden = false;
-  mega.classList.toggle("open", !!parent);
-  mega.setAttribute("aria-hidden", parent ? "false" : "true");
-  mega.inert = !parent;
+  // Apertura y cierre con transición. «hidden» se aplica al terminar el cierre, así el menú
+  // queda oculto aunque el navegador tenga en caché una hoja de estilos anterior.
+  clearTimeout(state.megaTimer);
+  if (parent) {
+    const wasHidden = mega.hidden;
+    mega.hidden = false;
+    if (wasHidden) void mega.offsetWidth; // fuerza el estilo inicial para que se vea la transición
+    mega.classList.add("open");
+  } else if (!mega.hidden) {
+    mega.classList.remove("open");
+    state.megaTimer = setTimeout(() => { if (!state.megaOpen) mega.hidden = true; }, 200);
+  }
 
   const acc = document.getElementById("accountBtn");
   acc.textContent = state.session ? "Mi cuenta" : "Entrar";

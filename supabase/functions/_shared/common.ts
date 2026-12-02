@@ -48,16 +48,24 @@ export function adminClient(): SupabaseClient {
   });
 }
 
-type AuthOk = { user: { id: string; email?: string }; uc: SupabaseClient };
+type AuthOk = { user: { id: string; email?: string }; uc: SupabaseClient; token: string };
 type AuthResult = AuthOk | { error: Response };
 
-export async function requireUser(req: Request): Promise<AuthResult> {
+// Por defecto exige también el segundo factor (public.mfa_ok() en la base, ligado a la sesión).
+// Solo las funciones del propio segundo factor usan allowPendingMfa.
+export async function requireUser(req: Request, opts: { allowPendingMfa?: boolean } = {}): Promise<AuthResult> {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return { error: json(req, { error: "No autenticado" }, 401) };
   const uc = userClient(req);
   const { data, error } = await uc.auth.getUser(token);
   if (error || !data.user) return { error: json(req, { error: "Sesión no válida" }, 401) };
-  return { user: data.user, uc };
+  if (!opts.allowPendingMfa) {
+    const { data: ok, error: mfaErr } = await uc.rpc("mfa_ok");
+    if (mfaErr || ok !== true) {
+      return { error: json(req, { error: "Verificación en dos pasos pendiente", code: "mfa_required" }, 403) };
+    }
+  }
+  return { user: data.user, uc, token };
 }
 
 // Comprueba el rol en la base de datos (función has_role), no en el token.

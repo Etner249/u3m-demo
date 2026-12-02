@@ -2,6 +2,7 @@
 // este código solo muestra y envía lo que la base permite.
 import { sb, configured, errMsg, esc, money, publicUrl, TYPE_LABEL, STATUS_LABEL } from "../assets/js/supabase.js";
 import { cmsRoute, cmsActs, cmsSubmit, cmsChange } from "./cms.js";
+import { mfaStatus, needsMfa, mountMfa } from "../assets/js/mfa.js";
 import { Chart } from "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/+esm";
 
 const root = document.getElementById("root");
@@ -29,7 +30,7 @@ const SLOTS_BY_TYPE = {
   plugin: ["cover", "promo_image", "demo_audio", "plugin_installer", "user_manual", "license_document"],
 };
 
-const state = { session: null, isAdmin: false, route: "", toastTimer: null };
+const state = { session: null, isAdmin: false, mfa: null, route: "", toastTimer: null };
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -656,6 +657,7 @@ const MAX_FEATURED = 8;
 async function render() {
   if (!configured) { root.innerHTML = `<div class="login"><div class="card"><h1>Panel sin configurar</h1><p>Falta la clave pública en <code>assets/js/config.js</code>.</p></div></div>`; return; }
   if (!state.session) return loginView();
+  if (needsMfa(state.mfa)) return mfaView();
   if (!state.isAdmin) return deniedView();
   const raw = location.hash.replace(/^#\/?/, "");
   const parts = raw.split("/").filter(Boolean).map(decodeURIComponent);
@@ -985,10 +987,8 @@ document.addEventListener("submit", async (e) => {
       const { error } = await sb.auth.signInWithPassword({ email: fd.get("email"), password: fd.get("password") });
       if (error) return loginView(errMsg(error));
       state.session = (await sb.auth.getSession()).data.session;
-      state.isAdmin = await checkAdmin();
-      if (!state.isAdmin) return deniedView();
       location.hash = "#/dashboard";
-      render();
+      return enterPanel();
     } else if (kind === "product") await submitProduct(form);
     else if (kind === "tax") await submitTaxonomy(form);
     else if (kind === "settings") await submitSettings(form);
@@ -1064,18 +1064,38 @@ document.addEventListener("input", (e) => {
 // ---------------------------------------------------------------------------
 // Arranque
 // ---------------------------------------------------------------------------
+// Con sesión iniciada: primero el segundo factor, luego el rol (ambos los decide Supabase).
+async function enterPanel() {
+  state.mfa = await mfaStatus();
+  if (needsMfa(state.mfa)) return mfaView();
+  state.isAdmin = await checkAdmin();
+  if (!state.isAdmin) return deniedView();
+  if (!location.hash || location.hash === "#") location.hash = "#/dashboard";
+  render();
+}
+
+// «Verifica tu identidad»: el código lo generan, envían y validan las Edge Functions.
+function mfaView() {
+  clearTimeout(state.deniedTimer);
+  if (document.getElementById("mfaBox")) return;
+  root.innerHTML = `<div class="login"><div class="card mfa-panel" id="mfaBox"></div></div>`;
+  mountMfa(document.getElementById("mfaBox"), {
+    email: state.session?.user?.email ?? "", status: state.mfa,
+    onVerified: () => enterPanel(),
+    onCancel: async () => { await sb.auth.signOut(); state.session = null; state.mfa = null; loginView(); },
+  });
+}
+
 async function boot() {
   if (!configured) return render();
   const { data: { session } } = await sb.auth.getSession();
   state.session = session;
-  state.isAdmin = session ? await checkAdmin() : false;
-  if (session && !state.isAdmin) return deniedView();
   sb.auth.onAuthStateChange((event, s) => {
-    if (event === "SIGNED_OUT") { state.session = null; state.isAdmin = false; render(); }
+    if (event === "SIGNED_OUT") { state.session = null; state.isAdmin = false; state.mfa = null; render(); }
   });
   window.addEventListener("hashchange", render);
-  if (!location.hash) location.hash = "#/dashboard";
-  render();
+  if (!session) return render();
+  return enterPanel();
 }
 
 boot();

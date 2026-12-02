@@ -2,6 +2,7 @@
 // Todo el contenido sale de Supabase. No hay datos de demostración.
 import { sb, configured, errMsg, publicUrl, esc, money, TYPE_LABEL, STATUS_LABEL, getSettings } from "./supabase.js";
 import { loadCms, navTree } from "./cms.js";
+import { mfaStatus, needsMfa, mountMfa } from "./mfa.js";
 
 const I = {
   play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>',
@@ -14,7 +15,7 @@ const I = {
 const state = {
   session: null, uid: null, settings: {}, categories: [], products: [],
   cart: [], favorites: new Set(), audio: null, playingId: null,
-  recovery: false, megaOpen: false, megaNav: null, renderId: 0, adminCheck: null,
+  recovery: false, megaOpen: false, megaNav: null, renderId: 0, adminCheck: null, mfa: null,
   cms: { nav: [], sections: [], banners: [], bestIds: [] },
 };
 
@@ -64,6 +65,7 @@ const currency = () => state.settings.currency ?? "USD";
 const meta = (p) => [p.genre, p.bpm ? `${p.bpm} BPM` : null, p.musical_key].filter(Boolean).join(" / ");
 
 function requireLogin() {
+  if (state.session && mfaPending()) { openMfa(); return false; }
   if (state.session) return true;
   openAuth("login");
   toast("Inicia sesión para continuar");
@@ -130,7 +132,7 @@ async function loadCatalog() {
 async function loadUserData() {
   state.favorites = new Set();
   state.cart = [];
-  if (!state.session) return;
+  if (!state.session || mfaPending()) return;
   const [favs, cart] = await Promise.all([
     sb.from("favorites").select("product_id"),
     sb.from("cart_items").select("product_id, license_type_id"),
@@ -573,8 +575,47 @@ async function viewOrder(id, query) {
 // ---------------------------------------------------------------------------
 // Rol de administrador: lo decide Supabase (has_role usa auth.uid() del token de sesión), no el navegador.
 // Se consulta una vez por usuario; solo sirve para mostrar el acceso, el panel vuelve a validarlo.
+// ---------------------------------------------------------------------------
+// Segundo factor por correo. La base de datos (public.mfa_ok) es quien bloquea los datos;
+// aquí solo se muestra la pantalla de verificación y se ocultan las rutas protegidas.
+// ---------------------------------------------------------------------------
+const mfaPending = () => needsMfa(state.mfa);
+async function refreshMfa() { state.mfa = state.session ? await mfaStatus() : null; }
+
+async function openMfa() {
+  if (!state.session || document.getElementById("mfaBox")) return;
+  await refreshMfa(); // estado actual: si ya hay un código vigente no se envía otro
+  if (!mfaPending()) { render(); return; }
+  if (document.getElementById("mfaBox")) return;
+  layerOpen(`<div class="overlay"></div><div class="mfa-modal" role="dialog" aria-modal="true" aria-labelledby="mfaTitle">
+    <div class="mfa-card" id="mfaBox"></div></div>`);
+  mountMfa(document.getElementById("mfaBox"), {
+    email: state.session.user?.email ?? "", status: state.mfa,
+    onVerified: async () => {
+      await refreshMfa();
+      state.adminCheck = null;
+      await loadUserData();
+      closeLayer();
+      toast("Identidad verificada");
+      render();
+    },
+    onCancel: async () => {
+      closeLayer();
+      await sb.auth.signOut();
+      openAuth("login");
+    },
+  });
+}
+
+function mfaGate() {
+  return `<div class="wrap"><div class="mfa-gate"><h1 class="display" style="font-size:clamp(30px,5vw,48px)">Verifica tu identidad</h1>
+    <span class="bar" style="margin:16px auto 0"></span>
+    <p class="note" style="margin:22px 0 20px">Para entrar a tu cuenta, completa la verificación con el código que enviamos a tu correo.</p>
+    <button class="btn btn-red" data-action="open-mfa">Introducir código</button></div></div>`;
+}
+
 function isAdmin() {
-  if (!state.session) return Promise.resolve(false);
+  if (!state.session || mfaPending()) return Promise.resolve(false);
   const uid = state.uid;
   if (state.adminCheck?.uid !== uid) {
     state.adminCheck = { uid, promise: sb.rpc("has_role", { p_code: "admin" }).then(({ data, error }) => !error && data === true, () => false) };
@@ -806,9 +847,9 @@ function renderNav(route) {
   }
 
   const acc = document.getElementById("accountBtn");
-  acc.textContent = state.session ? "Mi cuenta" : "Entrar";
-  acc.dataset.action = state.session ? "" : "open-auth";
-  acc.href = state.session ? "#/cuenta/perfil" : "#";
+  acc.textContent = state.session ? (mfaPending() ? "Verificar" : "Mi cuenta") : "Entrar";
+  acc.dataset.action = state.session ? (mfaPending() ? "open-mfa" : "") : "open-auth";
+  acc.href = state.session && !mfaPending() ? "#/cuenta/perfil" : "#";
   const count = cartLines().length;
   const badge = document.getElementById("badge");
   badge.hidden = !count;
@@ -912,6 +953,7 @@ const actions = {
   "open-cart": () => openCart(),
   "open-menu": () => openMenu(),
   "open-auth": () => openAuth("login"),
+  "open-mfa": () => openMfa(),
   "auth-tab": (el) => openAuth(el.dataset.mode),
   "mcol-toggle": (el) => {
     const col = el.closest(".mcol");
@@ -1075,7 +1117,7 @@ document.addEventListener("mouseover", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeLayer(); if (state.megaOpen) { state.megaOpen = false; renderNav(currentRoute()); } }
+  if (e.key === "Escape") { if (!document.getElementById("mfaBox")) closeLayer(); if (state.megaOpen) { state.megaOpen = false; renderNav(currentRoute()); } }
 });
 
 document.addEventListener("input", (e) => {
@@ -1174,6 +1216,7 @@ async function render() {
     else if (first === "catalogo") html = viewCatalog(second ?? "", query);
     else if (first === "categorias") html = viewCategories();
     else if (first === "producto") html = viewProduct(second);
+    else if (mfaPending() && ["checkout", "pedido", "cuenta"].includes(first)) html = mfaGate();
     else if (first === "checkout") html = viewCheckout();
     else if (first === "pedido") html = await viewOrder(second, query);
     else if (first === "cuenta") html = await viewAccount(second ?? "perfil");
@@ -1235,8 +1278,10 @@ async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   state.session = session;
   state.uid = session?.user?.id ?? null;
+  await refreshMfa();
   await loadUserData();
   render();
+  if (mfaPending()) openMfa();
 
   sb.auth.onAuthStateChange(async (event, s) => {
     if (event === "PASSWORD_RECOVERY") { state.recovery = true; location.hash = "#/cuenta/seguridad"; }
@@ -1244,8 +1289,11 @@ async function boot() {
       state.session = s;
       state.uid = s?.user?.id ?? null;
       state.adminCheck = null;
+      await refreshMfa();
       await loadUserData();
       render();
+      if (mfaPending()) openMfa();
+      else if (!s && document.getElementById("mfaBox")) closeLayer();
     }
   });
   window.addEventListener("hashchange", render);

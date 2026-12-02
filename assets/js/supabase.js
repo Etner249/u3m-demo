@@ -19,6 +19,8 @@ export function errMsg(error, fallback = "Ocurrió un error. Inténtalo de nuevo
   if (m.includes("Password should")) return "La contraseña debe tener al menos 8 caracteres.";
   if (m.includes("Email not confirmed")) return "Confirma tu correo antes de entrar.";
   if (m.includes("Failed to fetch")) return "No se pudo conectar con el servidor.";
+  if (error.status === 429 || /rate limit/i.test(m))
+    return "Se alcanzó el límite de correos de confirmación. Espera unos minutos e inténtalo de nuevo.";
   return m.length < 160 ? m : fallback;
 }
 

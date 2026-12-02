@@ -153,3 +153,8 @@ main.content>*{animation:rise .25s ease-out}
   .btn{height:40px}
   main.content>h1{font-size:23px}
 }
+
+/* Aviso para cuentas sin rol admin (la sesión de la tienda se conserva) */
+.denied{text-align:center;justify-items:center}
+.denied-ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(225,6,0,.14);color:#ff3b30;border:1px solid rgba(225,6,0,.45)}
+.denied .btn{width:100%}

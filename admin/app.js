@@ -105,6 +105,28 @@ async function checkAdmin() {
   return !error && data === true;
 }
 
+// Cuenta sin rol admin: no se cierra su sesión de la tienda; se avisa y se vuelve a la tienda.
+// La protección real sigue en Supabase (RLS y funciones con require_admin); esto es solo la interfaz.
+const STORE_URL = "../";
+function deniedView() {
+  clearTimeout(state.deniedTimer);
+  root.innerHTML = `<div class="login"><div class="card denied" role="alert">
+    <span class="denied-ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 4.4 3.4 8.2 8 9 4.6-.8 8-4.6 8-9V6l-8-3Z"/><path d="M12 8v5M12 16h.01"/></svg></span>
+    <h1 style="font-size:24px">Sin permisos</h1>
+    <p style="margin:0;color:var(--muted,#a3a3a3)">Tu cuenta no tiene permisos para acceder al panel de administración. Tu sesión en la tienda sigue activa.</p>
+    <p class="mono" style="margin:0" aria-live="polite">Te llevamos a U3M en <b data-count>5</b> s…</p>
+    <a class="btn red" href="${STORE_URL}" style="justify-content:center">Ir ahora a U3M</a></div></div>`;
+  let n = 5;
+  const tick = () => {
+    const el = root.querySelector("[data-count]");
+    if (!el) return; // se navegó a otra vista
+    if (--n <= 0) return location.replace(STORE_URL);
+    el.textContent = n;
+    state.deniedTimer = setTimeout(tick, 1000);
+  };
+  state.deniedTimer = setTimeout(tick, 1000);
+}
+
 function loginView(message = "") {
   root.innerHTML = `<div class="login"><form class="card" data-submit="login">
     <h1 style="font-size:26px">Panel U3M</h1>
@@ -634,6 +656,7 @@ const MAX_FEATURED = 8;
 async function render() {
   if (!configured) { root.innerHTML = `<div class="login"><div class="card"><h1>Panel sin configurar</h1><p>Falta la clave pública en <code>assets/js/config.js</code>.</p></div></div>`; return; }
   if (!state.session) return loginView();
+  if (!state.isAdmin) return deniedView();
   const raw = location.hash.replace(/^#\/?/, "");
   const parts = raw.split("/").filter(Boolean).map(decodeURIComponent);
   state.route = parts[0] ?? "dashboard";
@@ -963,7 +986,7 @@ document.addEventListener("submit", async (e) => {
       if (error) return loginView(errMsg(error));
       state.session = (await sb.auth.getSession()).data.session;
       state.isAdmin = await checkAdmin();
-      if (!state.isAdmin) { await sb.auth.signOut(); return loginView("Tu cuenta no tiene acceso de administrador."); }
+      if (!state.isAdmin) return deniedView();
       location.hash = "#/dashboard";
       render();
     } else if (kind === "product") await submitProduct(form);
@@ -1046,7 +1069,7 @@ async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   state.session = session;
   state.isAdmin = session ? await checkAdmin() : false;
-  if (session && !state.isAdmin) { await sb.auth.signOut(); state.session = null; return loginView("Tu cuenta no tiene acceso de administrador."); }
+  if (session && !state.isAdmin) return deniedView();
   sb.auth.onAuthStateChange((event, s) => {
     if (event === "SIGNED_OUT") { state.session = null; state.isAdmin = false; render(); }
   });

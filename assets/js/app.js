@@ -706,13 +706,36 @@ function megaCategories() {
   const tops = topCats();
   const cols = tops.map((c) => {
     const subs = subCats(c.id);
-    return `<div class="mcol"><a class="mtop" href="#/catalogo/${esc(c.slug)}"><b>${esc(c.name)}</b><span class="mono">${countIn(c)}</span></a>
-      ${subs.length ? `<div class="msubs">${subs.map((s) => `<a href="#/catalogo/${esc(s.slug)}">${esc(s.name)}</a>`).join("")}</div>` : ""}</div>`;
+    const n = countIn(c);
+    if (!subs.length) {
+      return `<div class="mcol"><div class="mrow"><a class="mtop" href="#/catalogo/${esc(c.slug)}"><b>${esc(c.name)}</b><span class="mcount">${n}</span></a>
+        <span class="mchev is-link" aria-hidden="true">${I.arrow}</span></div></div>`;
+    }
+    // Subcategorías ocultas: se muestran en un panel flotante (hover, clic en la flecha o toque).
+    const pid = `msub-${esc(c.slug)}`;
+    return `<div class="mcol has-subs"><div class="mrow">
+        <a class="mtop" href="#/catalogo/${esc(c.slug)}" data-action="mcol-tap"><b>${esc(c.name)}</b><span class="mcount">${n}</span></a>
+        <button class="mchev" type="button" data-action="mcol-toggle" aria-expanded="false" aria-controls="${pid}" aria-label="Subcategorías de ${esc(c.name)}">${I.chev}</button></div>
+      <div class="msubs" id="${pid}" role="group" aria-label="${esc(c.name)}">
+        <a class="msub-all" href="#/catalogo/${esc(c.slug)}" style="--i:0"><span>Todo ${esc(c.name)}</span><span class="mcount">${n}</span></a>
+        ${subs.map((k, i) => `<a href="#/catalogo/${esc(k.slug)}" style="--i:${i + 1}"><span>${esc(k.name)}</span><span class="mcount">${countIn(k)}</span></a>`).join("")}
+      </div></div>`;
   }).join("");
   return `<div class="mcats">${cols || `<p class="note">Aún no hay categorías publicadas.</p>`}</div>
     <div class="mfoot"><a class="btn btn-red" href="#/categorias">Ver todas las categorías ${I.arrow}</a>
       <a class="mall" href="#/catalogo">Todos los productos <span>→</span></a></div>`;
 }
+
+// Abre/cierra el panel de subcategorías de una columna del menú (solo una abierta a la vez).
+function setMcol(col, open) {
+  document.querySelectorAll("#megaInner .mcol.open").forEach((c) => {
+    if (c !== col) { c.classList.remove("open"); c.querySelector(".mchev")?.setAttribute("aria-expanded", "false"); }
+  });
+  if (!col) return;
+  col.classList.toggle("open", open);
+  col.querySelector(".mchev")?.setAttribute("aria-expanded", String(open));
+}
+const noHover = () => window.matchMedia("(hover: none)").matches;
 
 function renderNav(route) {
   const items = navItems();
@@ -806,7 +829,7 @@ function openMenu() {
       const groups = topCats().map((c) => {
         const subs = subCats(c.id);
         if (!subs.length) return `<div class="mcat">${link(`#/catalogo/${c.slug}`, c.name)}<span class="mono">${countIn(c)}</span></div>`;
-        return `<details class="mcat-group"><summary><span>${esc(c.name)}</span><span class="mono">${countIn(c)}</span></summary>
+        return `<details class="mcat-group"><summary><span>${esc(c.name)}</span><span class="mcat-end"><span class="mono">${countIn(c)}</span>${I.chev}</span></summary>
           ${link(`#/catalogo/${c.slug}`, `Todo ${c.name}`, "msub")}${subs.map((k) => link(`#/catalogo/${k.slug}`, k.name, "msub")).join("")}</details>`;
       }).join("");
       return `<details class="macc"${active === t.id ? " open" : ""}><summary class="${active === t.id ? "on" : ""}">${esc(t.label)} ${I.chev}</summary>
@@ -869,6 +892,18 @@ const actions = {
   "open-menu": () => openMenu(),
   "open-auth": () => openAuth("login"),
   "auth-tab": (el) => openAuth(el.dataset.mode),
+  "mcol-toggle": (el) => {
+    const col = el.closest(".mcol");
+    setMcol(col, !col.classList.contains("open"));
+  },
+  // En pantallas táctiles, tocar una categoría con subcategorías la despliega; en escritorio navega.
+  "mcol-tap": (el, e) => {
+    if (!noHover()) return;
+    const col = el.closest(".mcol");
+    if (col.classList.contains("open")) return; // segundo toque: entra a la categoría
+    e.preventDefault();
+    setMcol(col, true);
+  },
   "toggle-mega": (el) => {
     const id = el.dataset.nav ?? "legacy";
     state.megaOpen = !(state.megaOpen && state.megaNav === id);
@@ -1011,6 +1046,11 @@ document.addEventListener("click", (e) => {
   const card = e.target.closest("[data-href]");
   if (card && !e.target.closest("a")) location.hash = card.dataset.href;
   if (state.megaOpen && (!e.target.closest("#hdr") || e.target.closest("#mega a"))) { state.megaOpen = false; renderNav(currentRoute()); }
+});
+
+document.addEventListener("mouseover", (e) => {
+  const col = e.target.closest?.("#megaInner .mcol");
+  if (col) setMcol(col, col.classList.contains("open")); // cierra las demás abiertas por clic
 });
 
 document.addEventListener("keydown", (e) => {

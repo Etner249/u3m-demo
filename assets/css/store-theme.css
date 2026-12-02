@@ -136,21 +136,52 @@ nav.main button[aria-expanded="true"] svg{transform:rotate(180deg)}
 .mega-inner.is-cats.has-promo{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:0 18px}
 .mega-inner.is-cats.has-promo .mcats,.mega-inner.is-cats.has-promo .mfoot{grid-column:1}
 .mega-inner.is-cats .promo{grid-column:2;grid-row:1/span 2}
-.mcats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 20px;max-height:min(62vh,540px);overflow:auto;overscroll-behavior:contain}
-.mcol{padding:4px 0;min-width:0}
-.mtop{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 12px;border-radius:14px;
-  font-weight:800;font-stretch:108%;text-transform:uppercase;font-size:15px;letter-spacing:.01em;transition:background .18s,color .18s}
-.mtop .mono{font-size:12px;color:var(--mute);font-stretch:100%}
-.mtop:hover{background:var(--paper);color:var(--red2)}
-.msubs{display:flex;flex-direction:column;margin:2px 0 8px 12px;padding-left:10px;border-left:1px solid var(--line2)}
-.msubs a{padding:6px 10px;border-radius:10px;color:var(--soft);font-size:14px;transition:color .18s,background .18s,transform .18s}
-.msubs a:hover{color:var(--ink);background:var(--paper);transform:translateX(3px)}
+.mcats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 14px}
+.mcol{position:relative;min-width:0}
+.mcol:hover,.mcol.open{z-index:3}
+/* Fila de categoría principal: nombre, contador y flecha (altura fija, sin saltos) */
+.mrow{display:flex;align-items:center;gap:2px;border-radius:14px;transition:background .2s}
+.mcol:hover .mrow,.mcol.open .mrow{background:var(--paper)}
+.mtop{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:13px 4px 13px 14px;
+  font-weight:800;font-stretch:108%;text-transform:uppercase;font-size:15px;letter-spacing:.01em;transition:color .2s}
+.mtop b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtop:hover{color:var(--red2)}
+.mcount{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;font-weight:500;font-stretch:100%;color:var(--mute);
+  min-width:22px;height:20px;padding:0 6px;border-radius:999px;border:1px solid var(--line2);display:inline-grid;place-items:center;flex:none}
+.mchev{flex:none;width:30px;height:30px;margin-right:6px;border:0;border-radius:9px;background:transparent;color:var(--mute);
+  display:grid;place-items:center;cursor:pointer;transition:color .2s,background .2s}
+.mchev svg{width:12px;height:12px;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.mchev:hover{color:var(--ink);background:var(--smoke)}
+.mchev.is-link{cursor:default;opacity:0;transition:opacity .2s}
+.mchev.is-link svg{width:13px;height:13px}
+.mcol:hover .mchev.is-link{opacity:1;color:var(--red2)}
+.mcol.open .mchev{color:var(--red2)}
+.mcol.open .mchev svg{transform:rotate(180deg)}
+/* Panel flotante de subcategorías: se superpone, no empuja el resto del menú */
+.msubs{position:absolute;left:0;right:0;top:calc(100% - 4px);display:flex;flex-direction:column;gap:2px;padding:8px;
+  background:#121212;border:1px solid var(--line2);border-radius:16px;box-shadow:0 26px 50px rgba(0,0,0,.6);
+  opacity:0;visibility:hidden;transform:translateY(-6px) scale(.985);transform-origin:top center;pointer-events:none;
+  transition:opacity .18s ease,transform .2s ease,visibility 0s linear .2s}
+.mcol.open .msubs{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1)}
+.msubs a{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;color:var(--soft);font-size:14px;
+  opacity:0;transform:translateY(-3px);transition:opacity .2s ease,transform .2s ease,background .18s,color .18s}
+.mcol.open .msubs a{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 35ms),calc(var(--i,0) * 35ms),0s,0s}
+.msubs a:hover{background:var(--smoke);color:var(--ink)}
+.msubs a .mcount{border-color:transparent}
+.msub-all{color:var(--ink)!important;font-weight:700;border-bottom:1px solid var(--line);border-radius:10px 10px 4px 4px!important;margin-bottom:2px}
+@media (hover:hover) and (pointer:fine){
+  .mcol.has-subs:hover .msubs,.mcol.has-subs:has(:focus-visible) .msubs{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1)}
+  .mcol.has-subs:hover .msubs a,.mcol.has-subs:has(:focus-visible) .msubs a{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 35ms),calc(var(--i,0) * 35ms),0s,0s}
+  .mcol.has-subs:hover .mchev,.mcol.has-subs:has(:focus-visible) .mchev{color:var(--red2)}
+  .mcol.has-subs:hover .mchev svg,.mcol.has-subs:has(:focus-visible) .mchev svg{transform:rotate(180deg)}
+}
 .mfoot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:14px;padding-top:16px}
 .mfoot .btn{text-transform:uppercase;letter-spacing:.04em;font-weight:800}
 .mall{color:var(--soft);font-weight:700;transition:color .18s}
 .mall span{color:var(--red2)}
 .mall:hover{color:var(--ink)}
 @media (max-width:1320px){.mcats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mega-inner.is-cats{overflow:visible}
 
 /* Migas de pan enlazadas */
 .crumbs a{color:inherit;transition:color .18s}
@@ -201,9 +232,13 @@ nav.main button[aria-expanded="true"] svg{transform:rotate(180deg)}
 .mcat-group>summary{padding:12px 4px;font-size:17px;font-weight:700}
 .mcat .mono,.mcat-group .mono{color:var(--mute);font-size:12px;font-weight:400}
 .mcat-group[open]>summary{color:var(--red2)}
+.mcat-end{display:inline-flex;align-items:center;gap:10px}
+.mcat-end svg{width:12px;height:12px;color:var(--mute);transition:transform .25s}
+.mcat-group[open] .mcat-end svg{transform:rotate(180deg);color:var(--red2)}
+.mcat-group>div,.mcat-group>a{animation:maccIn .22s ease}
 .mcat-group a.msub,.macc-body>a.msub{display:block;font-size:15px;font-weight:600;color:var(--soft);padding:10px 0 10px 14px;margin-left:6px;border-left:2px solid var(--line2)}
 .macc-body a.mallcats{margin-top:14px;background:var(--red);color:#fff;border-radius:999px;text-align:center;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:14px}
-@media (prefers-reduced-motion:reduce){.mega,.mega.open,.catx-hero img,.catx-hero::after,.macc-body{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){.msubs,.msubs a,.mchev svg,.mega,.mega.open,.catx-hero img,.catx-hero::after,.macc-body{transition:none!important;animation:none!important}}
 
 /* Marca del pie: 9.4vw (escritorio) y 12.5vw (móvil) desbordaban el ancho con la fuente Archivo (≈13,1× el tamaño). */
 .wordmark{font-size:min(6.8vw,104px)}

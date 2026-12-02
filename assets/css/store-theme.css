@@ -86,7 +86,7 @@ body.has-player main#app{padding-bottom:96px}
   .drawer{top:auto;left:0;right:0;bottom:0;width:100%;border-radius:24px 24px 0 0;max-height:88vh}
   .cat-layout{gap:20px}
   .fbox{padding:24px;gap:24px}
-  .wordmark{font-size:8.4vw} /* 12.5vw desbordaba la pantalla (~540px en un móvil de 390px) */
+  .wordmark{font-size:6.8vw}
   #player{left:8px;right:8px;bottom:8px;padding:8px 10px;border-radius:16px}
   #player .pl-cover{width:38px;height:38px}
   #player .pl-btn{width:40px;height:40px}
@@ -205,5 +205,5 @@ nav.main button[aria-expanded="true"] svg{transform:rotate(180deg)}
 .macc-body a.mallcats{margin-top:14px;background:var(--red);color:#fff;border-radius:999px;text-align:center;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:14px}
 @media (prefers-reduced-motion:reduce){.mega,.mega.open,.catx-hero img,.catx-hero::after,.macc-body{transition:none!important;animation:none!important}}
 
-/* Marca del pie: 9.4vw (escritorio) y 12.5vw (móvil) desbordaban el ancho y generaban scroll horizontal. */
-.wordmark{font-size:min(8.4vw,124px)}
+/* Marca del pie: 9.4vw (escritorio) y 12.5vw (móvil) desbordaban el ancho con la fuente Archivo (≈13,1× el tamaño). */
+.wordmark{font-size:min(6.8vw,104px)}

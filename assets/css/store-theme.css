@@ -86,7 +86,7 @@ body.has-player main#app{padding-bottom:96px}
   .drawer{top:auto;left:0;right:0;bottom:0;width:100%;border-radius:24px 24px 0 0;max-height:88vh}
   .cat-layout{gap:20px}
   .fbox{padding:24px;gap:24px}
-  .wordmark{font-size:12.5vw}
+  .wordmark{font-size:8.4vw} /* 12.5vw desbordaba la pantalla (~540px en un móvil de 390px) */
   #player{left:8px;right:8px;bottom:8px;padding:8px 10px;border-radius:16px}
   #player .pl-cover{width:38px;height:38px}
   #player .pl-btn{width:40px;height:40px}
@@ -119,3 +119,91 @@ body.has-player main#app{padding-bottom:96px}
   .banner-cms{min-height:200px}
   .mega .promo{grid-column:auto;grid-row:auto}
 }
+
+/* Opción activa: el hover no debe dejar texto blanco sobre fondo blanco */
+nav.main .active,nav.main .active:hover{background:var(--ink);color:var(--paper)}
+nav.main button[aria-expanded] svg{transition:transform .2s}
+nav.main button[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+/* ---------------------------------------------------------------------------
+   Menú de categorías (escritorio): columnas por categoría principal con sus
+   subcategorías, transición al abrir/cerrar y acceso a todas las categorías.
+   --------------------------------------------------------------------------- */
+.mega{z-index:60;opacity:0;visibility:hidden;transform:translateY(-8px);pointer-events:none;
+  transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s}
+.mega.open{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .22s ease,transform .22s ease}
+.mega-inner.is-cats{display:block;padding:22px 22px 18px}
+.mega-inner.is-cats.has-promo{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:0 18px}
+.mega-inner.is-cats.has-promo .mcats,.mega-inner.is-cats.has-promo .mfoot{grid-column:1}
+.mega-inner.is-cats .promo{grid-column:2;grid-row:1/span 2}
+.mcats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 20px;max-height:min(62vh,540px);overflow:auto;overscroll-behavior:contain}
+.mcol{padding:4px 0;min-width:0}
+.mtop{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 12px;border-radius:14px;
+  font-weight:800;font-stretch:108%;text-transform:uppercase;font-size:15px;letter-spacing:.01em;transition:background .18s,color .18s}
+.mtop .mono{font-size:12px;color:var(--mute);font-stretch:100%}
+.mtop:hover{background:var(--paper);color:var(--red2)}
+.msubs{display:flex;flex-direction:column;margin:2px 0 8px 12px;padding-left:10px;border-left:1px solid var(--line2)}
+.msubs a{padding:6px 10px;border-radius:10px;color:var(--soft);font-size:14px;transition:color .18s,background .18s,transform .18s}
+.msubs a:hover{color:var(--ink);background:var(--paper);transform:translateX(3px)}
+.mfoot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:14px;padding-top:16px}
+.mfoot .btn{text-transform:uppercase;letter-spacing:.04em;font-weight:800}
+.mall{color:var(--soft);font-weight:700;transition:color .18s}
+.mall span{color:var(--red2)}
+.mall:hover{color:var(--ink)}
+@media (max-width:1320px){.mcats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Migas de pan enlazadas */
+.crumbs a{color:inherit;transition:color .18s}
+.crumbs a:hover{color:var(--ink)}
+
+/* ---------------------------------------------------------------------------
+   Todas las categorías (#/categorias)
+   --------------------------------------------------------------------------- */
+.catx-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:8px 0 26px}
+.catx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:64px}
+.catx{background:var(--smoke);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;display:flex;flex-direction:column;transition:border-color .25s}
+.catx:hover{border-color:var(--line2)}
+.catx-hero{flex:1;position:relative;isolation:isolate;min-height:220px;display:flex;align-items:flex-end;padding:26px;overflow:hidden;
+  background:var(--cat-bg,linear-gradient(135deg,#1f1f1f 0%,#111 65%))}
+.catx-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5;z-index:-2;transition:transform .5s ease,opacity .3s}
+.catx-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(12,12,12,.92),rgba(12,12,12,.15))}
+.catx-hero::after{content:"";position:absolute;right:-56px;bottom:-72px;width:230px;height:230px;border-radius:50%;z-index:-1;
+  border:2px solid rgba(225,6,0,.4);box-shadow:0 0 0 22px rgba(255,255,255,.025),0 0 0 46px rgba(255,255,255,.02);transition:transform .5s ease}
+.catx-hero:hover img{transform:scale(1.04);opacity:.62}
+.catx-hero:hover::after{transform:scale(1.08) rotate(8deg)}
+.catx-body{display:flex;flex-direction:column;gap:8px}
+.catx-body .mono{color:var(--red2);font-size:12px}
+.catx-body b{font-size:clamp(28px,3.2vw,44px)}
+.catx-desc{color:var(--soft);max-width:44ch}
+.catx-go{display:inline-flex;align-items:center;gap:8px;font-weight:800;margin-top:6px;transition:gap .2s,color .2s}
+.catx-hero:hover .catx-go{gap:14px;color:var(--red2)}
+.catx-subs{display:flex;flex-wrap:wrap;gap:8px;padding:16px 20px 20px;border-top:1px solid var(--line)}
+.catx-subs a{display:inline-flex;align-items:center;gap:10px;padding:9px 14px;border-radius:999px;background:var(--paper);border:1px solid var(--line2);
+  font-weight:600;font-size:14px;transition:border-color .2s,color .2s,transform .2s}
+.catx-subs a .mono{color:var(--mute);font-size:12px}
+.catx-subs a:hover{border-color:var(--red);transform:translateY(-1px)}
+@media (max-width:760px){.catx-grid{grid-template-columns:1fr}.catx-hero{min-height:170px;padding:20px}}
+
+/* ---------------------------------------------------------------------------
+   Menú móvil: «Categorías» como acordeón con subcategorías plegables
+   --------------------------------------------------------------------------- */
+.mnav summary{list-style:none;cursor:pointer}
+.mnav summary::-webkit-details-marker{display:none}
+.macc>summary{font-size:34px;font-weight:900;font-stretch:112%;text-transform:uppercase;padding:8px 0;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:center}
+.macc>summary svg{width:22px;height:22px;transition:transform .25s}
+.macc[open]>summary svg{transform:rotate(180deg)}
+.mnav a.on,.macc>summary.on{color:var(--red2)}
+.macc-body{display:flex;flex-direction:column;padding:4px 0 12px;max-height:55vh;overflow:auto;overscroll-behavior:contain;animation:maccIn .22s ease}
+@keyframes maccIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.macc-body a{font-size:17px;font-weight:700;font-stretch:100%;text-transform:none;border-bottom:0;padding:12px 4px}
+.mcat,.mcat-group>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.mcat-group>summary{padding:12px 4px;font-size:17px;font-weight:700}
+.mcat .mono,.mcat-group .mono{color:var(--mute);font-size:12px;font-weight:400}
+.mcat-group[open]>summary{color:var(--red2)}
+.mcat-group a.msub,.macc-body>a.msub{display:block;font-size:15px;font-weight:600;color:var(--soft);padding:10px 0 10px 14px;margin-left:6px;border-left:2px solid var(--line2)}
+.macc-body a.mallcats{margin-top:14px;background:var(--red);color:#fff;border-radius:999px;text-align:center;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:14px}
+@media (prefers-reduced-motion:reduce){.mega,.mega.open,.catx-hero img,.catx-hero::after,.macc-body{transition:none!important;animation:none!important}}
+
+/* Marca del pie: 9.4vw (escritorio) y 12.5vw (móvil) desbordaban el ancho y generaban scroll horizontal. */
+.wordmark{font-size:min(8.4vw,124px)}

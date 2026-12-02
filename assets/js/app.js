@@ -50,7 +50,7 @@ async function callFn(name, body) {
 function currentRoute() {
   const f = parseRoute().parts[0];
   if (!f) return "home";
-  return f === "catalogo" ? "catalog" : f === "producto" ? "product" : f === "nosotros" ? "about" : f === "contacto" ? "contact" : f;
+  return f === "catalogo" ? "catalog" : f === "categorias" ? "categories" : f === "producto" ? "product" : f === "nosotros" ? "about" : f === "contacto" ? "contact" : f;
 }
 
 function parseRoute() {
@@ -96,9 +96,21 @@ function toView(p) {
   };
 }
 
+// Categorías para la navegación pública: solo activas (un admin con sesión también recibe las inactivas por RLS).
+const navCats = () => state.categories.filter((c) => c.is_active !== false);
+const topCats = () => navCats().filter((c) => !c.parent_id);
+const subCats = (id) => navCats().filter((c) => c.parent_id === id);
+// Un producto pertenece a una categoría si está en ella o en una de sus subcategorías.
+function inCategory(p, cat) {
+  if (!cat) return true;
+  if (p.category_id === cat.id) return true;
+  return !!p.category && p.category.parent_id === cat.id;
+}
+const countIn = (cat) => state.products.filter((p) => inCategory(p, cat)).length;
+
 async function loadCatalog() {
   const [cats, prods] = await Promise.all([
-    sb.from("categories").select("id, slug, name, description, parent_id, sort_order").order("sort_order"),
+    sb.from("categories").select("id, slug, name, description, parent_id, sort_order, is_active, image_path, thumb_path, color").order("sort_order"),
     sb.from("products")
       .select(`id, type, slug, title, producer, description, bpm, musical_key, price_cents, is_featured,
                published_at, attributes, category_id,
@@ -358,12 +370,7 @@ function promoHtml() {
 function viewCatalog(slug, query) {
   const q = (state.q ?? "").toLowerCase();
   const current = state.categories.find((c) => c.slug === slug) ?? null;
-  const inCat = (p) => {
-    if (!current) return true;
-    if (p.category_id === current.id) return true;
-    return !!p.category && p.category.parent_id === current.id;
-  };
-  const list = state.products.filter((p) => inCat(p) &&
+  const list = state.products.filter((p) => inCategory(p, current) &&
     (!q || `${p.title} ${p.genre} ${TYPE_LABEL[p.type] ?? ""}`.toLowerCase().includes(q)));
   const top = state.categories.filter((c) => !c.parent_id);
   const side = `<a href="#/catalogo" class="${current ? "" : "on"}">Todo el catálogo</a>` + top.map((c) => {
@@ -371,13 +378,42 @@ function viewCatalog(slug, query) {
     return `<a href="#/catalogo/${esc(c.slug)}" class="${current?.slug === c.slug ? "on" : ""}">${esc(c.name)}</a>` +
       subs.map((k) => `<a class="sub ${current?.slug === k.slug ? "on" : ""}" href="#/catalogo/${esc(k.slug)}">${esc(k.name)}</a>`).join("");
   }).join("");
-  return `<div class="wrap"><div class="ph"><p class="mono" style="color:var(--mute)">Inicio / Catálogo${current ? " / " + esc(current.name) : ""}</p>
+  const parentCat = current?.parent_id ? state.categories.find((c) => c.id === current.parent_id) : null;
+  const crumbs = [`<a href="#/">Inicio</a>`, `<a href="#/categorias">Categorías</a>`];
+  if (parentCat) crumbs.push(`<a href="#/catalogo/${esc(parentCat.slug)}">${esc(parentCat.name)}</a>`);
+  crumbs.push(current ? esc(current.name) : "Todos los productos");
+  return `<div class="wrap"><div class="ph"><p class="mono crumbs" style="color:var(--mute)">${crumbs.join(" / ")}</p>
     <h1 class="display">${current ? esc(current.name) : "Catálogo"}</h1><span class="bar"></span></div>
     <div class="cat-layout"><aside class="side"><h4 class="mono" style="color:var(--mute)">Categoría</h4>${side}</aside>
     <div><label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Buscar por título, estilo o formato" value="${esc(state.q ?? "")}" aria-label="Buscar"></label>
     <p class="mono" style="color:var(--mute);margin:0 0 20px">${list.length} resultado${list.length === 1 ? "" : "s"}</p>
     ${grid(list, "grid cat3")}</div></div></div>`;
+}
+
+// Todas las categorías (#/categorias): cada principal con su imagen, cantidad y subcategorías.
+function viewCategories() {
+  const tops = topCats();
+  const n = (k) => `${k} producto${k === 1 ? "" : "s"}`;
+  const blocks = tops.map((c) => {
+    const img = c.image_path || c.thumb_path;
+    const subs = subCats(c.id);
+    return `<article class="catx">
+      <a class="catx-hero" href="#/catalogo/${esc(c.slug)}" style="${c.color ? `--cat-bg:${esc(c.color)}` : ""}">
+        ${img ? `<img src="${esc(publicUrl("product-public", img))}" alt="" loading="lazy">` : ""}
+        <span class="catx-body"><span class="mono">${n(countIn(c))}</span>
+          <b class="display">${esc(c.name)}</b>
+          ${c.description ? `<span class="catx-desc">${esc(c.description)}</span>` : ""}
+          <span class="catx-go">Ver productos ${I.arrow}</span></span></a>
+      ${subs.length ? `<div class="catx-subs">${subs.map((s) =>
+        `<a href="#/catalogo/${esc(s.slug)}"><span>${esc(s.name)}</span><span class="mono">${countIn(s)}</span></a>`).join("")}</div>` : ""}
+    </article>`;
+  }).join("");
+  return `<div class="wrap"><div class="ph"><p class="mono crumbs" style="color:var(--mute)"><a href="#/">Inicio</a> / Categorías</p>
+    <h1 class="display">Categorías</h1><span class="bar"></span></div>
+    <div class="catx-top"><p class="note" style="margin:0">${tops.length} categorías · ${n(state.products.length)}</p>
+      <a class="btn btn-light" href="#/catalogo">Ver todos los productos ${I.arrow}</a></div>
+    ${tops.length ? `<div class="catx-grid">${blocks}</div>` : emptyBox("Sin categorías", "Las categorías aparecerán aquí cuando se publiquen.")}</div>`;
 }
 
 function viewProduct(slug) {
@@ -636,49 +672,87 @@ function accountSecurity() {
 // Layout: cabecera, menú, carrito, login
 // ---------------------------------------------------------------------------
 // Menú: lo administra el CMS (nav_items). Si aún no existe, se usa el menú original.
-function isActiveUrl(url) {
+// El ítem «Categorías» (url #/categorias, o etiqueta «Categorías» sin hijos) se convierte en el
+// menú desplegable de categorías de Supabase. Solo una opción principal queda activa a la vez.
+const CAT_SECTIONS = ["#/categorias", "#/catalogo", "#/producto"];
+const plain = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const isCatsItem = (t) => !t.children?.length && (t.url === "#/categorias" || plain(t.label) === "categorias");
+
+function navItems() {
+  const tree = navTree(state.cms.nav);
+  if (tree.length) return tree;
+  return [
+    { id: "home", label: "Inicio", url: "#/", children: [] },
+    { id: "cats", label: "Categorías", url: "#/categorias", children: [] },
+    { id: "about", label: "Nosotros", url: "#/nosotros", children: [] },
+    { id: "contact", label: "Contacto", url: "#/contacto", children: [] },
+  ];
+}
+
+function activeNavId(items) {
   const h = location.hash || "#/";
-  return url === "#/" ? (h === "#/" || h === "#") : h.startsWith(url);
+  const inSection = (url) => url === "#/" ? (h === "#/" || h === "#") : (h === url || h.startsWith(url + "/") || h.startsWith(url + "?"));
+  const cats = items.find(isCatsItem);
+  if (cats && CAT_SECTIONS.some(inSection)) return cats.id;
+  let best = null, len = -1;
+  for (const t of items) {
+    const urls = t.children?.length ? t.children.map((c) => c.url) : [t.url];
+    for (const u of urls) if (u && inSection(u) && u.length > len) { best = t.id; len = u.length; }
+  }
+  return best;
+}
+
+function megaCategories() {
+  const tops = topCats();
+  const cols = tops.map((c) => {
+    const subs = subCats(c.id);
+    return `<div class="mcol"><a class="mtop" href="#/catalogo/${esc(c.slug)}"><b>${esc(c.name)}</b><span class="mono">${countIn(c)}</span></a>
+      ${subs.length ? `<div class="msubs">${subs.map((s) => `<a href="#/catalogo/${esc(s.slug)}">${esc(s.name)}</a>`).join("")}</div>` : ""}</div>`;
+  }).join("");
+  return `<div class="mcats">${cols || `<p class="note">Aún no hay categorías publicadas.</p>`}</div>
+    <div class="mfoot"><a class="btn btn-red" href="#/categorias">Ver todas las categorías ${I.arrow}</a>
+      <a class="mall" href="#/catalogo">Todos los productos <span>→</span></a></div>`;
 }
 
 function renderNav(route) {
-  const tree = navTree(state.cms.nav);
+  const items = navItems();
   const navEl = document.getElementById("nav");
   const open = state.megaOpen ? state.megaNav : null;
-  if (tree.length) {
-    navEl.innerHTML = tree.map((t) => t.children.length
-      ? `<button aria-expanded="${open === t.id}" aria-controls="mega" class="${open === t.id ? "active" : ""}" data-action="toggle-mega" data-nav="${t.id}">${esc(t.label)} ${I.chev}</button>`
-      : `<a href="${esc(t.url)}" class="${isActiveUrl(t.url) && !open ? "active" : ""}">${esc(t.label)}</a>`
-    ).join("");
-  } else {
-    const links = [["#/", "Inicio"], ["#/catalogo", "Catálogo"]];
-    navEl.innerHTML = links.map(([h, l]) => `<a href="${h}" class="${isActiveUrl(h) && !state.megaOpen ? "active" : ""}">${l}</a>`).join("") +
-      `<button aria-expanded="${state.megaOpen}" aria-controls="mega" class="${state.megaOpen ? "active" : ""}" data-action="toggle-mega">Categorías ${I.chev}</button>` +
-      `<a href="#/nosotros" class="${route === "about" ? "active" : ""}">Nosotros</a><a href="#/contacto" class="${route === "contact" ? "active" : ""}">Contacto</a>`;
-  }
+  const active = open ?? activeNavId(items);
+  navEl.innerHTML = items.map((t) => {
+    if (isCatsItem(t) || t.children.length) {
+      return `<button aria-expanded="${open === t.id}" aria-controls="mega" class="${active === t.id ? "active" : ""}" data-action="toggle-mega" data-nav="${esc(t.id)}">${esc(t.label)} ${I.chev}</button>`;
+    }
+    return `<a href="${esc(t.url)}" class="${active === t.id ? "active" : ""}"${active === t.id ? ' aria-current="page"' : ""}>${esc(t.label)}</a>`;
+  }).join("");
 
-  const parent = tree.find((t) => t.id === open);
+  const parent = items.find((t) => t.id === open);
   const megaEl = document.getElementById("megaInner");
-  if (parent) {
+  const mega = document.getElementById("mega");
+  if (parent && isCatsItem(parent)) {
+    megaEl.innerHTML = megaCategories();
+    megaEl.classList.add("is-cats");
+  } else if (parent) {
+    megaEl.classList.remove("is-cats");
     megaEl.innerHTML = parent.children.map((c) => {
       const cat = c.category_id ? state.categories.find((x) => x.id === c.category_id) : null;
       const href = cat ? `#/catalogo/${esc(cat.slug)}` : esc(c.url);
       return `<a class="cat" href="${href}"><b>${esc(c.label)}</b><span>${esc(cat?.description ?? "")}</span></a>`;
-    }).join("") + `<a class="cat all" href="#/catalogo"><span>Ver todo el catálogo</span><span style="color:var(--red2)">→</span></a>`;
-  } else {
-    const top = state.categories.filter((c) => !c.parent_id);
-    megaEl.innerHTML = top.map((c) =>
-      `<a class="cat" href="#/catalogo/${esc(c.slug)}"><b>${esc(c.name)}</b><span>${esc(c.description ?? "")}</span></a>`).join("") +
-      `<a class="cat all" href="#/catalogo"><span>Ver todo el catálogo</span><span style="color:var(--red2)">→</span></a>`;
+    }).join("") + `<a class="cat all" href="#/categorias"><span>Ver todas las categorías</span><span style="color:var(--red2)">→</span></a>`;
   }
   const promo = state.settings.menu_promo ?? {};
-  if (promo.active && (parent || !tree.length)) {
+  if (parent && promo.active) {
     megaEl.innerHTML += `<a class="promo" href="${esc(promo.button_url || "#/catalogo")}"${promo.image_path ? ` style="background-image:url('${esc(publicUrl("product-public", promo.image_path))}');background-size:cover;background-position:center"` : ""}>
       <span class="mono">${esc(promo.eyebrow ?? "")}</span><span><b class="display" style="display:block;font-size:30px">${esc(promo.title ?? "")}</b>
       <span style="display:block;margin-top:8px;color:#fff">${esc(promo.description ?? "")}</span>
       <span class="btn" style="background:#fff;color:#0c0c0c;height:44px;margin-top:14px">${esc(promo.button_label || "Ver")} ${I.arrow}</span></span></a>`;
   }
-  document.getElementById("mega").hidden = !(state.megaOpen && (parent || !tree.length));
+  megaEl.classList.toggle("has-promo", !!(parent && promo.active));
+  // Apertura y cierre con transición (la clase controla opacidad y desplazamiento).
+  mega.hidden = false;
+  mega.classList.toggle("open", !!parent);
+  mega.setAttribute("aria-hidden", parent ? "false" : "true");
+  mega.inert = !parent;
 
   const acc = document.getElementById("accountBtn");
   acc.textContent = state.session ? "Mi cuenta" : "Entrar";
@@ -717,14 +791,31 @@ function openCart() {
 }
 
 function openMenu() {
-  const top = state.categories.filter((c) => !c.parent_id);
+  const items = navItems();
+  const active = activeNavId(items);
+  const link = (href, label, cls = "") => `<a href="${esc(href)}" data-action="close-layer" class="${cls}">${esc(label)}</a>`;
+  const body = items.map((t) => {
+    if (isCatsItem(t)) {
+      const groups = topCats().map((c) => {
+        const subs = subCats(c.id);
+        if (!subs.length) return `<div class="mcat">${link(`#/catalogo/${c.slug}`, c.name)}<span class="mono">${countIn(c)}</span></div>`;
+        return `<details class="mcat-group"><summary><span>${esc(c.name)}</span><span class="mono">${countIn(c)}</span></summary>
+          ${link(`#/catalogo/${c.slug}`, `Todo ${c.name}`, "msub")}${subs.map((k) => link(`#/catalogo/${k.slug}`, k.name, "msub")).join("")}</details>`;
+      }).join("");
+      return `<details class="macc"${active === t.id ? " open" : ""}><summary class="${active === t.id ? "on" : ""}">${esc(t.label)} ${I.chev}</summary>
+        <div class="macc-body">${groups}${link("#/categorias", "Ver todas las categorías", "mallcats")}</div></details>`;
+    }
+    if (t.children.length) {
+      return `<details class="macc"><summary>${esc(t.label)} ${I.chev}</summary><div class="macc-body">${t.children.map((c) => {
+        const cat = c.category_id ? state.categories.find((x) => x.id === c.category_id) : null;
+        return link(cat ? `#/catalogo/${cat.slug}` : c.url, c.label, "msub");
+      }).join("")}</div></details>`;
+    }
+    return link(t.url, t.label, active === t.id ? "on" : "");
+  }).join("");
   layerOpen(`<nav class="mnav" aria-label="Menú">
     <button class="icon-btn" style="align-self:flex-end" aria-label="Cerrar menú" data-action="close-layer">${I.close}</button>
-    <a href="#/" data-action="close-layer">Inicio</a>
-    <a href="#/catalogo" data-action="close-layer">Catálogo</a>
-    ${top.map((c) => `<a href="#/catalogo/${esc(c.slug)}" data-action="close-layer" style="font-size:22px">${esc(c.name)}</a>`).join("")}
-    <a href="#/nosotros" data-action="close-layer" style="font-size:22px">Nosotros</a>
-    <a href="#/contacto" data-action="close-layer" style="font-size:22px">Contacto</a>
+    ${body}
   </nav>`);
 }
 
@@ -912,7 +1003,7 @@ document.addEventListener("click", (e) => {
   }
   const card = e.target.closest("[data-href]");
   if (card && !e.target.closest("a")) location.hash = card.dataset.href;
-  if (!e.target.closest("#hdr") && state.megaOpen) { state.megaOpen = false; renderNav(currentRoute()); }
+  if (state.megaOpen && (!e.target.closest("#hdr") || e.target.closest("#mega a"))) { state.megaOpen = false; renderNav(currentRoute()); }
 });
 
 document.addEventListener("keydown", (e) => {
@@ -1008,10 +1099,12 @@ async function render() {
   const { parts, query } = parseRoute();
   const [first, second] = parts;
   const route = currentRoute();
+  state.megaOpen = false; // al navegar se cierra el menú de categorías
   let html;
   try {
     if (!first) html = viewHome();
     else if (first === "catalogo") html = viewCatalog(second ?? "", query);
+    else if (first === "categorias") html = viewCategories();
     else if (first === "producto") html = viewProduct(second);
     else if (first === "checkout") html = viewCheckout();
     else if (first === "pedido") html = await viewOrder(second, query);
@@ -1028,7 +1121,7 @@ async function render() {
   renderNav(route);
   paintPlayButtons();
   if (route !== "catalog" || !state.q) window.scrollTo(0, 0);
-  document.title = (route === "home" ? "" : `${first === "catalogo" ? "Catálogo" : first} — `) + "U3M — Urbano Beat Maker";
+  document.title = (route === "home" ? "" : `${first === "catalogo" ? "Catálogo" : first === "categorias" ? "Categorías" : first} — `) + "U3M — Urbano Beat Maker";
 }
 
 // Identidad visual y pie de página administrados desde el panel (settings: theme, favicon_path, footer).

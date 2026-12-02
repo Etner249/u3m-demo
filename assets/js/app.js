@@ -14,7 +14,7 @@ const I = {
 const state = {
   session: null, uid: null, settings: {}, categories: [], products: [],
   cart: [], favorites: new Set(), audio: null, playingId: null,
-  recovery: false, megaOpen: false, megaNav: null, renderId: 0,
+  recovery: false, megaOpen: false, megaNav: null, renderId: 0, adminCheck: null,
   cms: { nav: [], sections: [], banners: [], bestIds: [] },
 };
 
@@ -571,8 +571,23 @@ async function viewOrder(id, query) {
 // ---------------------------------------------------------------------------
 // Cuenta del cliente
 // ---------------------------------------------------------------------------
+// Rol de administrador: lo decide Supabase (has_role usa auth.uid() del token de sesión), no el navegador.
+// Se consulta una vez por usuario; solo sirve para mostrar el acceso, el panel vuelve a validarlo.
+function isAdmin() {
+  if (!state.session) return Promise.resolve(false);
+  const uid = state.uid;
+  if (state.adminCheck?.uid !== uid) {
+    state.adminCheck = { uid, promise: sb.rpc("has_role", { p_code: "admin" }).then(({ data, error }) => !error && data === true, () => false) };
+  }
+  return state.adminCheck.promise;
+}
+
 async function viewAccount(section = "perfil") {
-  if (!state.session) return `<div class="wrap ph"><h1 class="display">Inicia sesión</h1><p><button class="btn btn-light" data-action="open-auth">Entrar</button></p></div>`;
+  if (!state.session) return `<div class="wrap ph"><h1 class="display">Mi cuenta</h1><span class="bar"></span>
+    <p class="note" style="margin:22px 0 18px">Inicia sesión para ver tus compras, tu biblioteca y tus descargas.</p>
+    <p style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-red" data-action="auth-tab" data-mode="login">Iniciar sesión</button>
+      <button class="btn btn-light" data-action="auth-tab" data-mode="register">Crear cuenta</button></p></div>`;
+  const admin = await isAdmin();
   const tabs = [["perfil", "Perfil"], ["biblioteca", "Mi biblioteca"], ["compras", "Mis compras"],
     ["favoritos", "Mis favoritos"], ["descargas", "Descargas"], ["seguridad", "Contraseña"]];
   const nav = `<nav class="side" style="display:grid;gap:4px">${tabs.map(([k, l]) =>
@@ -586,7 +601,13 @@ async function viewAccount(section = "perfil") {
   else if (section === "descargas") body = await accountDownloads();
   else if (section === "seguridad") body = accountSecurity();
   else return notFound();
-  return `<div class="wrap"><div class="ph"><p class="mono" style="color:var(--mute)">Inicio / Mi cuenta</p><h1 class="display">Mi cuenta</h1><span class="bar"></span></div>
+  const adminCta = admin ? `<a class="admin-cta" href="admin/">
+      <span class="admin-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 4.4 3.4 8.2 8 9 4.6-.8 8-4.6 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+      <span class="admin-txt"><span class="mono">Cuenta de administrador</span><b>Panel de administración</b><span>Productos, categorías, pedidos y contenido de la tienda.</span></span>
+      <span class="admin-go">Abrir panel ${I.arrow}</span></a>` : "";
+  return `<div class="wrap"><div class="ph"><p class="mono" style="color:var(--mute)"><a href="#/" style="color:inherit">Inicio</a> / Mi cuenta</p>
+    <h1 class="display">Mi cuenta${admin ? ` <span class="role-chip mono">Admin</span>` : ""}</h1><span class="bar"></span></div>
+    ${adminCta}
     <div class="cat-layout" style="grid-template-columns:220px 1fr;margin-bottom:96px">${nav}<div>${body}</div></div></div>`;
 }
 
@@ -1222,6 +1243,7 @@ async function boot() {
     if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") {
       state.session = s;
       state.uid = s?.user?.id ?? null;
+      state.adminCheck = null;
       await loadUserData();
       render();
     }

@@ -242,3 +242,29 @@ nav.main button[aria-expanded="true"] svg{transform:rotate(180deg)}
 
 /* Marca del pie: 9.4vw (escritorio) y 12.5vw (móvil) desbordaban el ancho con la fuente Archivo (≈13,1× el tamaño). */
 .wordmark{font-size:min(6.8vw,104px)}
+
+/* ---------------------------------------------------------------------------
+   Mi cuenta: acceso al panel para cuentas con rol admin (validado en Supabase)
+   --------------------------------------------------------------------------- */
+.role-chip{display:inline-flex;align-items:center;vertical-align:middle;margin-left:10px;padding:6px 12px;border-radius:999px;
+  background:var(--red);color:#fff;font-size:12px;letter-spacing:.08em;line-height:1;font-stretch:100%;transform:translateY(-.35em)}
+.admin-cta{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;margin:0 0 26px;padding:20px 22px;
+  border-radius:var(--r-card);border:1px solid rgba(225,6,0,.45);
+  background:linear-gradient(110deg,rgba(225,6,0,.16),rgba(225,6,0,.03) 55%,var(--smoke));
+  transition:border-color .2s,transform .2s,box-shadow .2s}
+.admin-cta:hover{border-color:var(--red);transform:translateY(-2px);box-shadow:0 18px 40px -18px rgba(225,6,0,.55)}
+.admin-ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--red);color:#fff}
+.admin-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.admin-txt .mono{color:var(--red2);font-size:12px}
+.admin-txt b{font-size:22px;font-weight:900;font-stretch:112%;text-transform:uppercase;letter-spacing:-.01em;line-height:1}
+.admin-txt span:last-child{color:var(--soft);font-size:14px}
+.admin-go{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--paper);
+  font-weight:800;white-space:nowrap;transition:background .2s,color .2s,gap .2s}
+.admin-cta:hover .admin-go{background:var(--red);color:#fff;gap:12px}
+@media (max-width:760px){
+  .admin-cta{grid-template-columns:auto 1fr;padding:18px}
+  .admin-go{grid-column:1/-1;justify-content:center}
+  .admin-txt b{font-size:19px}
+}
+/* Columnas de .cat-layout (catálogo y Mi cuenta): sin min-width:0 el contenido ancho desbordaba en móvil */
+.cat-layout>*{min-width:0}
